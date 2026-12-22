@@ -1,0 +1,7 @@
+# Real hosts, IPs, users and keys. Copy inventory/hosts.example.yml to create it.
+/inventory/hosts.yml
+/inventory/host_vars/
+
+*.retry
+.vault_pass
+.venv/

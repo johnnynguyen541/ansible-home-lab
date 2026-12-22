@@ -1,0 +1,5 @@
+---
+# Already included if you installed the full "ansible" package.
+collections:
+  - name: ansible.posix
+  - name: community.general

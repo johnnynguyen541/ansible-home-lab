@@ -1,0 +1,86 @@
+---
+- name: Load kernel modules now and on boot
+  community.general.modprobe:
+    name: "{{ item }}"
+    state: present
+    persistent: present
+  loop:
+    - overlay
+    - br_netfilter
+
+- name: Let the kernel route pod traffic
+  ansible.posix.sysctl:
+    name: "{{ item }}"
+    value: "1"
+    sysctl_file: /etc/sysctl.d/99-kubernetes.conf
+  loop:
+    - net.ipv4.ip_forward
+    - net.bridge.bridge-nf-call-iptables
+    - net.bridge.bridge-nf-call-ip6tables
+
+# Docker's repo gives both machines a similar containerd; Debian's own is older.
+- name: Add the Docker apt repository
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: deb
+    uris: "https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}"
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: stable
+    signed_by: "https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}/gpg"
+  register: k8s_common_docker_repo
+
+- name: Add the Kubernetes apt repository
+  ansible.builtin.deb822_repository:
+    name: kubernetes
+    types: deb
+    uris: "https://pkgs.k8s.io/core:/stable:/v{{ k8s_version }}/deb/"
+    suites: /
+    signed_by: "https://pkgs.k8s.io/core:/stable:/v{{ k8s_version }}/deb/Release.key"
+  register: k8s_common_k8s_repo
+
+- name: Install containerd and Kubernetes packages
+  ansible.builtin.apt:
+    name:
+      - containerd.io
+      - kubeadm
+      - kubectl
+      - kubelet
+      - kubernetes-cni
+    state: present
+    update_cache: "{{ k8s_common_docker_repo is changed or k8s_common_k8s_repo is changed }}"
+
+# Cluster upgrades must go through kubeadm, not a routine apt upgrade.
+- name: Hold Kubernetes packages
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop:
+    - kubeadm
+    - kubectl
+    - kubelet
+
+- name: Read the containerd version
+  ansible.builtin.command: containerd --version
+  register: k8s_common_containerd
+  changed_when: false
+
+- name: Require containerd 2.x
+  ansible.builtin.assert:
+    that: (k8s_common_containerd.stdout.split()[2] | regex_replace('^v', '')) is version('2.0', '>=')
+    fail_msg: "The config template and current Kubernetes need containerd 2.x, found: {{ k8s_common_containerd.stdout }}"
+
+- name: Configure containerd
+  ansible.builtin.template:
+    src: containerd.toml.j2
+    dest: /etc/containerd/config.toml
+    mode: "0644"
+    backup: true
+  notify: Restart containerd
+
+- name: Start services on boot
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+  loop:
+    - containerd
+    - kubelet

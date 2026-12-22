@@ -1,0 +1,4 @@
+---
+k8s_version: "1.38" # minor version; selects the pkgs.k8s.io repo
+k8s_pod_cidr: 10.244.0.0/16 # Flannel's default; must not overlap your LAN
+k8s_service_cidr: 10.96.0.0/12

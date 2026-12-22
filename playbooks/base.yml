@@ -1,0 +1,6 @@
+---
+- name: Base setup for every machine
+  hosts: all
+  become: true
+  roles:
+    - base

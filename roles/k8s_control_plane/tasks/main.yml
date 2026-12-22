@@ -1,0 +1,43 @@
+---
+- name: Write the kubeadm config
+  ansible.builtin.template:
+    src: kubeadm.yml.j2
+    dest: /etc/kubernetes/kubeadm.yml
+    mode: "0600"
+
+- name: Create the cluster
+  ansible.builtin.command:
+    cmd: kubeadm init --config /etc/kubernetes/kubeadm.yml
+    creates: /etc/kubernetes/admin.conf
+
+- name: Install the Flannel pod network
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - --kubeconfig=/etc/kubernetes/admin.conf
+      - apply
+      - -f
+      - "https://github.com/flannel-io/flannel/releases/download/{{ flannel_version }}/kube-flannel.yml"
+  register: k8s_control_plane_flannel
+  changed_when: k8s_control_plane_flannel.stdout is search('created|configured')
+
+- name: Look up the kubeconfig user
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ k8s_kubeconfig_user }}"
+
+- name: Create the .kube directory
+  ansible.builtin.file:
+    path: "{{ ansible_facts['getent_passwd'][k8s_kubeconfig_user][4] }}/.kube"
+    state: directory
+    owner: "{{ k8s_kubeconfig_user }}"
+    mode: "0700"
+
+- name: Install the kubeconfig
+  ansible.builtin.copy:
+    src: /etc/kubernetes/admin.conf
+    dest: "{{ ansible_facts['getent_passwd'][k8s_kubeconfig_user][4] }}/.kube/config"
+    remote_src: true
+    owner: "{{ k8s_kubeconfig_user }}"
+    mode: "0600"
+    backup: true

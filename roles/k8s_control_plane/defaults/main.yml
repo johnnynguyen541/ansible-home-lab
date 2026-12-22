@@ -1,0 +1,4 @@
+---
+flannel_version: v0.29.0
+# Local user on the control plane who gets ~/.kube/config
+k8s_kubeconfig_user: "{{ ansible_user }}"

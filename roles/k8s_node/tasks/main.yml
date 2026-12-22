@@ -1,0 +1,20 @@
+---
+- name: Check whether this node has already joined
+  ansible.builtin.stat:
+    path: /etc/kubernetes/kubelet.conf
+  register: k8s_node_kubelet_conf
+
+- name: Join the cluster
+  when: not k8s_node_kubelet_conf.stat.exists
+  block:
+    - name: Create a short-lived join token
+      ansible.builtin.command: kubeadm token create --ttl 15m --print-join-command
+      delegate_to: "{{ groups['k8s_control_plane'][0] }}"
+      register: k8s_node_join
+      changed_when: true
+      no_log: true
+
+    - name: Run kubeadm join
+      ansible.builtin.command: "{{ k8s_node_join.stdout | trim }} --node-name {{ inventory_hostname }}"
+      changed_when: true
+      no_log: true

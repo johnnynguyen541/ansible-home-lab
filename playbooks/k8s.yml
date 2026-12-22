@@ -1,0 +1,26 @@
+---
+- name: Prepare Raspberry Pi hardware
+  hosts: pi
+  become: true
+  roles:
+    - pi
+
+- name: Install the container runtime and Kubernetes packages
+  hosts: k8s_cluster
+  become: true
+  roles:
+    - base
+    - k8s_common
+
+- name: Create the control plane
+  hosts: k8s_control_plane
+  become: true
+  roles:
+    - k8s_control_plane
+
+# A control plane that is also a node needs no join; its taint is left off instead.
+- name: Join worker nodes
+  hosts: k8s_node:!k8s_control_plane
+  become: true
+  roles:
+    - k8s_node

@@ -1,0 +1,37 @@
+---
+# cp inventory/hosts.example.yml inventory/hosts.yml && chmod 600 inventory/hosts.yml
+# hosts.yml is gitignored. The names below (ubuntu-server, pi-01) are aliases:
+# they become the Kubernetes node names and Tailscale machine names.
+all:
+  vars:
+    # Reusable key from https://login.tailscale.com/admin/settings/keys
+    # Only needed the first time a machine joins your tailnet.
+    tailscale_auth_key: ""
+
+  children:
+    # --- Platform: what the machine is ---
+    ubuntu:
+      hosts:
+        ubuntu-server:
+          ansible_host: 192.0.2.10
+          ansible_user: CHANGE_ME
+          # Uncomment when running Ansible on this machine itself:
+          # ansible_connection: local
+          # Uncomment if sudo times out waiting for a password prompt (sudo-rs):
+          # ansible_become_exe: sudo.ws
+    pi:
+      hosts:
+        pi-01:
+          ansible_host: 192.0.2.11
+          ansible_user: CHANGE_ME
+
+    # --- Function: what the machine does ---
+    k8s_cluster:
+      children:
+        k8s_control_plane:
+          hosts:
+            ubuntu-server:
+        k8s_node:
+          hosts:
+            ubuntu-server: # in both groups, so it also runs workloads
+            pi-01:

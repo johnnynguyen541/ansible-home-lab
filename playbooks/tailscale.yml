@@ -1,0 +1,7 @@
+---
+- name: Install and connect Tailscale
+  hosts: ubuntu:pi
+  become: true
+  roles:
+    - base
+    - tailscale
