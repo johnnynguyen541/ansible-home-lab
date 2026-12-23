@@ -1,0 +1,7 @@
+---
+# User whose ~/.ssh/authorized_keys gets the keys below
+ssh_user: "{{ ansible_user }}"
+# Public keys allowed to log in, e.g. the contents of ~/.ssh/id_ed25519.pub on your Mac
+ssh_authorized_keys: []
+# Set to false only after key login works, or you can lock yourself out.
+ssh_password_authentication: true

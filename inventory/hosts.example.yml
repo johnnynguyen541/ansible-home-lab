@@ -19,6 +19,10 @@ all:
           # ansible_connection: local
           # Uncomment if sudo times out waiting for a password prompt (sudo-rs):
           # ansible_become_exe: sudo.ws
+          # Public keys allowed to log in over SSH (ssh.yml):
+          # ssh_authorized_keys:
+          #   - ssh-ed25519 AAAA... you@mac
+          # ssh_password_authentication: false   # only after key login works
     pi:
       hosts:
         pi-01:

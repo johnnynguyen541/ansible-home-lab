@@ -1,0 +1,61 @@
+---
+- name: Install the OpenSSH server
+  ansible.builtin.apt:
+    name: openssh-server
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Add authorized public keys
+  ansible.posix.authorized_key:
+    user: "{{ ssh_user }}"
+    key: "{{ item }}"
+    state: present
+  loop: "{{ ssh_authorized_keys }}"
+
+- name: Check for keys before turning off passwords
+  when: not ssh_password_authentication
+  block:
+    - name: Look up the user's home directory
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ ssh_user }}"
+
+    - name: Read authorized_keys
+      ansible.builtin.stat:
+        path: "{{ ansible_facts['getent_passwd'][ssh_user][4] }}/.ssh/authorized_keys"
+      register: ssh_authorized_keys_file
+
+    - name: Refuse to lock out the user
+      ansible.builtin.assert:
+        that: ssh_authorized_keys_file.stat.exists and ssh_authorized_keys_file.stat.size > 0
+        fail_msg: >-
+          {{ ssh_user }} has no authorized keys, so turning off passwords would
+          block all logins. Add a key to ssh_authorized_keys first.
+
+- name: Configure the SSH server
+  ansible.builtin.template:
+    src: sshd.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-ansible.conf
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Restart ssh
+
+# Ubuntu starts sshd on demand through ssh.socket, which the package enables.
+- name: Listen on port 22 now and on boot
+  ansible.builtin.systemd_service:
+    name: ssh.socket
+    enabled: true
+    state: started
+
+- name: Check the firewall
+  ansible.builtin.command: ufw status
+  register: ssh_ufw
+  changed_when: false
+  failed_when: false
+
+- name: Allow SSH through the firewall
+  community.general.ufw:
+    rule: allow
+    name: OpenSSH
+  when: ssh_ufw.stdout is search('Status:\s+active')

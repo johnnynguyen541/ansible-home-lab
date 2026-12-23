@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+# Files in sshd_config.d are read in name order and the first value wins,
+# so this file's 10- prefix puts it ahead of the defaults.
+PermitRootLogin no
+PubkeyAuthentication yes
+PasswordAuthentication {{ 'yes' if ssh_password_authentication else 'no' }}
+KbdInteractiveAuthentication no

@@ -35,6 +35,7 @@ ansible all -m ping
 `ansible_become_password` per host in `inventory/hosts.yml`.
 
 ```bash
+ansible-playbook playbooks/ssh.yml -K                             # SSH server (Ubuntu)
 ansible-playbook playbooks/tailscale.yml -K                       # both machines
 ansible-playbook playbooks/tailscale.yml -K --limit ubuntu        # one platform
 ansible-playbook playbooks/k8s.yml -K                             # the cluster
