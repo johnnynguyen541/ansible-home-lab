@@ -23,11 +23,15 @@ all:
           # ssh_authorized_keys:
           #   - ssh-ed25519 AAAA... you@mac
           # ssh_password_authentication: false   # only after key login works
+          # Remote desktop (remote-desktop.yml): connection login, separate from your account
+          remote_desktop_rdp_user: ""
+          remote_desktop_rdp_password: ""
     pi:
       hosts:
         pi-01:
           ansible_host: 192.0.2.11
           ansible_user: CHANGE_ME
+          # remote_desktop_pi_resolution: 1920x1080   # VNC screen size without a monitor
 
     # --- Function: what the machine does ---
     k8s_cluster:

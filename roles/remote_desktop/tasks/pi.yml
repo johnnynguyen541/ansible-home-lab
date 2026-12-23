@@ -1,0 +1,29 @@
+---
+- name: Check for a desktop
+  ansible.builtin.stat:
+    path: /usr/bin/labwc
+  register: remote_desktop_labwc
+
+- name: Require Raspberry Pi OS with desktop
+  ansible.builtin.assert:
+    that: remote_desktop_labwc.stat.exists
+    fail_msg: >-
+      No desktop found. This looks like Raspberry Pi OS Lite; install the
+      desktop (sudo apt install rpd-plym-splash rpd-wayland-core) or reflash with
+      the desktop image.
+
+# raspi-config get_vnc prints 0 when VNC is on.
+- name: Check VNC
+  ansible.builtin.command: raspi-config nonint get_vnc
+  register: remote_desktop_vnc
+  changed_when: false
+
+- name: Turn on VNC (wayvnc)
+  ansible.builtin.command: raspi-config nonint do_vnc 0
+  when: remote_desktop_vnc.stdout | trim != '0'
+  changed_when: true
+
+- name: Set the screen size used without a monitor
+  ansible.builtin.command: "raspi-config nonint do_vnc_resolution {{ remote_desktop_pi_resolution }}"
+  when: remote_desktop_pi_resolution | length > 0
+  changed_when: true

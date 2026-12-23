@@ -1,0 +1,103 @@
+---
+- name: Require RDP credentials
+  ansible.builtin.assert:
+    that:
+      - remote_desktop_rdp_user | length > 0
+      - remote_desktop_rdp_password | length > 0
+    fail_msg: Set remote_desktop_rdp_user and remote_desktop_rdp_password in inventory/hosts.yml.
+
+- name: Install GNOME Remote Desktop
+  ansible.builtin.apt:
+    name:
+      - gnome-remote-desktop
+      - openssl
+    state: present
+
+- name: Look up the gnome-remote-desktop service user
+  ansible.builtin.getent:
+    database: passwd
+    key: gnome-remote-desktop
+
+- name: Set certificate paths
+  ansible.builtin.set_fact:
+    remote_desktop_tls_key: "{{ ansible_facts['getent_passwd']['gnome-remote-desktop'][4] }}/rdp-tls.key"
+    remote_desktop_tls_cert: "{{ ansible_facts['getent_passwd']['gnome-remote-desktop'][4] }}/rdp-tls.crt"
+
+# RDP is always encrypted; a self-signed certificate is fine for a home lab.
+- name: Create a self-signed TLS certificate
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -x509
+      - -newkey
+      - rsa:4096
+      - -nodes
+      - -days
+      - "3650"
+      - -subj
+      - "/CN={{ inventory_hostname }}"
+      - -keyout
+      - "{{ remote_desktop_tls_key }}"
+      - -out
+      - "{{ remote_desktop_tls_cert }}"
+    creates: "{{ remote_desktop_tls_cert }}"
+  become_user: gnome-remote-desktop
+  notify: Restart gnome-remote-desktop
+
+- name: Read the current RDP settings
+  ansible.builtin.command: grdctl --system status --show-credentials
+  register: remote_desktop_status
+  changed_when: false
+  no_log: true
+
+- name: Point RDP at the certificate
+  ansible.builtin.command:
+    argv: [grdctl, --system, rdp, "set-tls-{{ item.kind }}", "{{ item.path }}"]
+  loop:
+    - { kind: key, path: "{{ remote_desktop_tls_key }}" }
+    - { kind: cert, path: "{{ remote_desktop_tls_cert }}" }
+  when: remote_desktop_status.stdout is not search('TLS ' ~ item.kind ~ ':\s*' ~ (item.path | regex_escape) ~ '\s*$', multiline=true)
+  changed_when: true
+  notify: Restart gnome-remote-desktop
+
+- name: Set the RDP credentials
+  ansible.builtin.command:
+    argv: [grdctl, --system, rdp, set-credentials, "{{ remote_desktop_rdp_user }}", "{{ remote_desktop_rdp_password }}"]
+  when: >-
+    remote_desktop_status.stdout is not search('Username:\s*' ~ (remote_desktop_rdp_user | regex_escape) ~ '\s*$', multiline=true)
+    or remote_desktop_status.stdout is not search('Password:\s*' ~ (remote_desktop_rdp_password | regex_escape) ~ '\s*$', multiline=true)
+  changed_when: true
+  no_log: true
+  notify: Restart gnome-remote-desktop
+
+- name: Allow keyboard and mouse control
+  ansible.builtin.command: grdctl --system rdp disable-view-only
+  when: remote_desktop_status.stdout is search('View-only:\s*yes')
+  changed_when: true
+  notify: Restart gnome-remote-desktop
+
+- name: Turn on RDP
+  ansible.builtin.command: grdctl --system rdp enable
+  when: remote_desktop_status.stdout is search('Status:\s*disabled')
+  changed_when: true
+  notify: Restart gnome-remote-desktop
+
+- name: Start the remote login service now and on boot
+  ansible.builtin.systemd_service:
+    name: gnome-remote-desktop
+    enabled: true
+    state: started
+
+- name: Check the firewall
+  ansible.builtin.command: ufw status
+  register: remote_desktop_ufw
+  changed_when: false
+  failed_when: false
+
+- name: Allow RDP through the firewall
+  community.general.ufw:
+    rule: allow
+    port: "{{ remote_desktop_rdp_port | string }}"
+    proto: tcp
+  when: remote_desktop_ufw.stdout is search('Status:\s+active')

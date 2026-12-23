@@ -1,0 +1,8 @@
+---
+- name: Set up GNOME Remote Login (Ubuntu)
+  ansible.builtin.include_tasks: ubuntu.yml
+  when: "'ubuntu' in group_names"
+
+- name: Set up wayvnc (Raspberry Pi)
+  ansible.builtin.include_tasks: pi.yml
+  when: "'pi' in group_names"

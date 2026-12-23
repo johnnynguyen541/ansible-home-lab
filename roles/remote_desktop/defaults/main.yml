@@ -1,0 +1,10 @@
+---
+# Ubuntu (RDP). These are the credentials for the connection itself; after
+# connecting you log in to the Ubuntu login screen with your normal account.
+remote_desktop_rdp_user: ""
+remote_desktop_rdp_password: ""
+remote_desktop_rdp_port: 3389
+
+# Pi (VNC). Screen size used when no monitor is plugged in, e.g. "1920x1080".
+# Leave empty to keep the Pi's current setting.
+remote_desktop_pi_resolution: ""

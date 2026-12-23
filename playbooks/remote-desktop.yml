@@ -1,0 +1,6 @@
+---
+- name: Set up remote desktop
+  hosts: ubuntu:pi
+  become: true
+  roles:
+    - remote_desktop

@@ -8,5 +8,8 @@
 - name: Tailscale
   import_playbook: tailscale.yml
 
+- name: Remote desktop
+  import_playbook: remote-desktop.yml
+
 - name: Kubernetes
   import_playbook: k8s.yml
