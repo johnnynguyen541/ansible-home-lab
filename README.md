@@ -95,7 +95,39 @@ OS ships wayvnc.
 6. At the Ubuntu login screen, log in with your normal account.
 
 Remote Login starts its own session. If you're already logged in at the
-machine and the remote login fails, log out there first.
+machine, it offers to **Force Stop** that session, which quits every app in it
+(Firefox, terminals, unsaved work). Click Cancel and use Desktop Sharing below
+instead, or log out at the machine first.
+
+After the Ubuntu login screen, GNOME hands the connection over to the new
+session with a one-time login. Windows App on the Mac may not complete this
+hand-off: it asks for credentials again, showing a random username, and then
+shows a black screen. If that happens, use Desktop Sharing below, or connect
+with FreeRDP, which completes the hand-off:
+
+```bash
+brew install freerdp
+sdl-freerdp /v:<address> /u:<remote_desktop_rdp_user> /cert:ignore
+```
+
+**Ubuntu: share the session you're already logged into (Desktop Sharing)**
+
+Use this when you stay logged in at the machine and want to pick up where you
+left off: same apps, same Firefox tabs. It isn't automated by the playbook.
+
+1. On the Ubuntu machine, open **Settings → System → Remote Desktop →
+   Desktop Sharing**.
+2. Turn on **Desktop Sharing** and **Remote Control**, and set a username and
+   password under Login Details. Like Remote Login's, this is a login for the
+   connection only.
+3. Note the port shown there. It's usually **3390**, because Remote Login
+   already uses 3389.
+4. In Windows App, click **+** → **Add PC** and enter `<address>:3390`.
+5. Connect with the login from step 2.
+
+You see and control the machine's own screen. It has to be unlocked; if it's
+locked, unlock it remotely with your Ubuntu password. If ufw is on, allow the
+port: `sudo ufw allow 3390/tcp`.
 
 **Raspberry Pi** (needs Raspberry Pi OS with desktop, not Lite)
 
