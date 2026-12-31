@@ -45,5 +45,13 @@
           - up
           - "--auth-key={{ tailscale_auth_key }}"
           - "--hostname={{ tailscale_hostname }}"
+      register: tailscale_up
       changed_when: true
+      failed_when: false
       no_log: true
+
+    # no_log above hides the key, but it would hide the error too.
+    - name: Show why login failed
+      ansible.builtin.fail:
+        msg: "{{ (tailscale_up.stderr ~ ' ' ~ tailscale_up.stdout) | replace(tailscale_auth_key, '***') | trim }}"
+      when: tailscale_up.rc != 0
